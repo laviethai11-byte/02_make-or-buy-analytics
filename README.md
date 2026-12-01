@@ -12,7 +12,7 @@ The solution integrates supplier pricing, quality yield rates, non-recurring exp
 
 ### Supplier Quotation Analysis
 
-![Supplier Quotation Analysis](./03_screenshots/01-quoted-02_quote_compare.png)
+![Supplier Quotation Analysis](./03_screenshots/02_quote_compare.png)
 
 ### Projected Volume Analysis
 
@@ -71,6 +71,10 @@ The analysis demonstrates how integrating supplier costs, quality yield rates, m
 **Decision workflow:**
 
 Supplier Quotations & Internal Resources → Demand Projection → Cost & Capacity Evaluation → Make-or-Buy Recommendation
+
+**Data Modelling:**
+
+![Data Modelling](./06_documentation/data_model.png)
 
 ## 6. Project Resources
 
