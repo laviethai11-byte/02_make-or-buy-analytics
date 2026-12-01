@@ -1,0 +1,82 @@
+DEFINE
+    /// Additional production capacity units needed beyond existing capacity for scenario volume
+    MEASURE 'dim_inhouse_resource_estimates'[Additional Required Capacity] = MINX(dim_inhouse_resource_estimates,
+        MAX('Scenario Volume'[Scenario Volume Value] - dim_inhouse_resource_estimates[Existing_Capacity],0)
+        )
+    /// Capital investment required for machinery to achieve scenario volume
+    MEASURE 'dim_inhouse_resource_estimates'[Make Scenario - Total Required Capital] = MINX(
+        dim_inhouse_resource_estimates
+        ,ROUNDUP([Additional Required Capacity] / dim_inhouse_resource_estimates[Unit_Capacity],0) * dim_inhouse_resource_estimates[Machine_Fixed_Cost]
+    )
+    /// Total in-house manufacturing cost = machinery capital + production cost
+    MEASURE 'dim_inhouse_resource_estimates'[Make Scenario - Total Cost] = MINX(
+    dim_inhouse_resource_estimates,
+    // [Make Scenario - Total Required Capital] + (dim_inhouse_resource_estimates[Cost_per_Unit] * 'Scenario Volume'[Scenario Volume Value])
+    [Make Scenario - Total Required Capital] + [Make Scenario - Extended Cost]
+    )
+    /// Highlights in green if make scenario is cheaper than buy scenario
+    MEASURE 'dim_inhouse_resource_estimates'[Make Scenario Color] = IF([Make Scenario - Total Cost] < [Buy Scenario - Total Cost],"#c6ecce",BLANK())
+    /// In-house manufacturing cost without capital investment
+    MEASURE 'dim_inhouse_resource_estimates'[Make Scenario - Extended Cost] = MINX(
+    dim_inhouse_resource_estimates,
+    dim_inhouse_resource_estimates[Cost_per_Unit] * 'Scenario Volume'[Scenario Volume Value]
+    )
+    /// Number of additional machines needed to meet scenario volume capacity
+    MEASURE 'dim_inhouse_resource_estimates'[Additional Required Machine] = MINX(
+        dim_inhouse_resource_estimates
+        ,ROUNDUP([Additional Required Capacity] / dim_inhouse_resource_estimates[Unit_Capacity],0)
+    )
+    /// Returns 1 if single product selected; filters quote options to chosen part
+    MEASURE 'fact_supplier_quotes'[Volume Filter] = IF(HASONEVALUE(dim_product[Part_Number]),1,0)
+    /// Selected scenario volume parameter for what-if analysis; defaults to 15,000 units
+    MEASURE 'Scenario Volume'[Scenario Volume Value] = SELECTEDVALUE('Scenario Volume'[Scenario Volume Para], 15000)
+    /// Minimum cost to source part from any supplier at scenario volume
+    MEASURE 'Scenario Volume (All)'[Buy Scenario - Full Cost (All)] = MINX(
+    FILTER(fact_supplier_quotes,fact_supplier_quotes[Volume]<= MIN('Scenario Volume (All)'[Scenario Volume Para]))
+    ,fact_supplier_quotes[Non_recurring_expenses] + MIN('Scenario Volume (All)'[Scenario Volume Para]) * fact_supplier_quotes[Unit_Cost])
+    /// Variable supplier cost adjusted for yield rate losses
+    MEASURE '_Measures'[Buy Scenario - Extended Cost] = MINX(
+        FILTER(
+            fact_supplier_quotes
+            ,fact_supplier_quotes[Volume] <= 'Scenario Volume'[Scenario Volume Value]
+        )
+        , fact_supplier_quotes[Unit_Cost] * ('Scenario Volume'[Scenario Volume Value]/fact_supplier_quotes[Yield Rate])
+    )
+    /// Total supplier cost = non-recurring expenses + adjusted variable cost
+    MEASURE '_Measures'[Buy Scenario - Total Cost] = MINX(
+        FILTER(
+            fact_supplier_quotes
+            ,fact_supplier_quotes[Volume] <= 'Scenario Volume'[Scenario Volume Value]
+        )
+        , fact_supplier_quotes[Non_recurring_expenses] + fact_supplier_quotes[Unit_Cost] * ('Scenario Volume'[Scenario Volume Value]/fact_supplier_quotes[Yield Rate])
+    )
+    /// Highlights in green if buy scenario is cheaper than make scenario
+    MEASURE '_Measures'[Buy Scenario Color] = IF([Buy Scenario - Total Cost] < [Make Scenario - Total Cost],"#c6ecce",BLANK())
+    /// Absolute cost difference between make and buy scenarios; savings potential
+    MEASURE '_Measures'[Cost Avoidance] = ABS([Make Scenario - Total Cost] - [Buy Scenario - Total Cost])
+    /// Strategic recommendation: 'Make' if in-house is cheaper; 'Buy' if sourcing is cheaper
+    MEASURE '_Measures'[Make vs Buy] = IF(ISBLANK(ABS([Make Scenario - Total Cost] - [Buy Scenario - Total Cost]))
+                    ,BLANK()
+                    ,IF([Make Scenario - Total Cost] > [Buy Scenario - Total Cost]
+                        ,"Buy"
+                        ,"Make"
+                    )
+)
+
+EVALUATE
+    SUMMARIZECOLUMNS(
+        "Additional Required Capacity", [Additional Required Capacity],
+        "Make Scenario - Total Required Capital", [Make Scenario - Total Required Capital],
+        "Make Scenario - Total Cost", [Make Scenario - Total Cost],
+        "Make Scenario Color", [Make Scenario Color],
+        "Make Scenario - Extended Cost", [Make Scenario - Extended Cost],
+        "Additional Required Machine", [Additional Required Machine],
+        "Volume Filter", [Volume Filter],
+        "Scenario Volume Value", [Scenario Volume Value],
+        "Buy Scenario - Full Cost (All)", [Buy Scenario - Full Cost (All)],
+        "Buy Scenario - Extended Cost", [Buy Scenario - Extended Cost],
+        "Buy Scenario - Total Cost", [Buy Scenario - Total Cost],
+        "Buy Scenario Color", [Buy Scenario Color],
+        "Cost Avoidance", [Cost Avoidance],
+        "Make vs Buy", [Make vs Buy]
+    )

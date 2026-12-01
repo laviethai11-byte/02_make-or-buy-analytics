@@ -1,0 +1,26 @@
+createOrReplace
+
+	table 'Scenario Volume'
+		lineageTag: 4d1d01af-2ad5-4d8f-b8e9-8a92cbd2ee42
+
+		/// Selected scenario volume parameter for what-if analysis; defaults to 15,000 units
+		measure 'Scenario Volume Value' = SELECTEDVALUE('Scenario Volume'[Scenario Volume Para], 15000)
+			formatString: #,0
+			lineageTag: f8938ee1-94ff-4a5e-85fa-67b7be8b73db
+
+		column 'Scenario Volume Para'
+			formatString: #,0
+			lineageTag: fc946ffd-3c34-4e4b-9d7b-e625e4164e4d
+			summarizeBy: none
+			sourceColumn: [Value]
+
+			extendedProperty ParameterMetadata = {"version":0}
+
+			annotation SummarizationSetBy = User
+
+		partition 'Scenario Volume' = calculated
+			mode: import
+			source = GENERATESERIES(1000, 100000, 500)
+
+		annotation PBI_Id = 926cf158e39f448a87ee27d41410fd65
+
